@@ -1,0 +1,86 @@
+name: Android APK
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - "android/**"
+      - "package.json"
+      - "capacitor.config.json"
+      - ".github/workflows/apk.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  apk:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: 21
+
+      - uses: android-actions/setup-android@v3
+
+      - name: Bağımlılıklar
+        run: npm ci
+
+      # Uygulama sayfayı GitHub Pages'ten açar (server.url); bu kopya sadece Capacitor'ın istediği yerel yedek
+      - name: Web dosyaları
+        run: |
+          mkdir -p _site
+          cp -r index.html veri.js dolmus.js manifest.webmanifest sw.js lib ikon _site/
+
+      - name: Capacitor eşitleme
+        run: npx cap sync android
+
+      # İmza anahtarı: depoda tutulmaz. Repo Secrets'ta IMZA_KEYSTORE_B64 + IMZA_SIFRE varsa o kullanılır
+      # (böylece yeni sürümler eskisinin üstüne kurulur); yoksa her derlemede yeni bir anahtar üretilir.
+      - name: İmza anahtarı
+        env:
+          KS_B64: ${{ secrets.IMZA_KEYSTORE_B64 }}
+          KS_SIFRE: ${{ secrets.IMZA_SIFRE }}
+        run: |
+          if [ -n "$KS_B64" ] && [ -n "$KS_SIFRE" ]; then
+            echo "$KS_B64" | base64 -d > "$RUNNER_TEMP/imza.keystore"
+            SIFRE="$KS_SIFRE"
+          else
+            SIFRE="$(openssl rand -hex 16)"
+            keytool -genkeypair -keystore "$RUNNER_TEMP/imza.keystore" -alias izmir -keyalg RSA -keysize 2048 \
+              -validity 10000 -storepass "$SIFRE" -keypass "$SIFRE" -dname "CN=Izmir Ulasim, C=TR"
+          fi
+          echo "::add-mask::$SIFRE"
+          echo "IMZA_DOSYA=$RUNNER_TEMP/imza.keystore" >> "$GITHUB_ENV"
+          echo "IMZA_SIFRE=$SIFRE" >> "$GITHUB_ENV"
+
+      - name: APK derle
+        working-directory: android
+        run: |
+          chmod +x gradlew
+          ./gradlew assembleRelease --no-daemon --stacktrace
+
+      - name: APK'yı adlandır
+        run: cp android/app/build/outputs/apk/release/app-release.apk izmir-ulasim.apk
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: izmir-ulasim-apk
+          path: izmir-ulasim.apk
+
+      - name: Releases sayfasına koy
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          TAG="apk-${{ github.run_number }}"
+          gh release create "$TAG" izmir-ulasim.apk \
+            --title "İzmir Ulaşım Android ($TAG)" \
+            --notes "Telefona kurulum: bu sayfadan izmir-ulasim.apk dosyasını indirip açın. Kalıcı indirme bağlantısı: https://github.com/${{ github.repository }}/releases/latest/download/izmir-ulasim.apk" \
+            --latest

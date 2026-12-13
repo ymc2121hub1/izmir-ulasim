@@ -1,0 +1,12 @@
+{
+  "appId": "com.ymc2121hub1.izmirulasim",
+  "appName": "İzmir Ulaşım",
+  "webDir": "_site",
+  "server": {
+    "url": "https://ymc2121hub1.github.io/izmir-ulasim/",
+    "androidScheme": "https"
+  },
+  "plugins": {
+    "CapacitorHttp": { "enabled": true }
+  }
+}

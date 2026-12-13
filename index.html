@@ -229,20 +229,27 @@ function sonrakiKalkislar(pi, i, sonra, adet = 3) {
 function durakArasiDk(pi, i, n) { const o = V.desenler[pi].o; const bas = Math.max(0, i - n); return Math.max(n, o[i] - o[bas]); }
 
 /* =====================================================================
-   3) İZMİR OpenAPI (CORS açık: proxy gerekmez)
-   - Sunucu hızlı ardışık isteklere 429 veriyor → istekler sıraya alınır
+   3) ESHOT CANLI VERİ
+   Kasım 2026'dan beri canlı veri acikveriwapi.izmir.bel.tr'de. Bu servis başka sitelerden
+   tarayıcı erişimine (CORS) kapalı: Android uygulamasında (Capacitor, yerel HTTP) çalışır;
+   tarayıcıda çalışmazsa eski servis denenir.
+   Sunucu hızlı ardışık isteklere 429 veriyor → istekler sıraya alınır.
    ===================================================================== */
-const API = "https://openapi.izmir.bel.tr/api/iztek/";
+const API_YENI = "https://acikveriwapi.izmir.bel.tr/AcikVeriEshot/";
+const API_ESKI = "https://openapi.izmir.bel.tr/api/iztek/";
+const UYGULAMADA = !!(window.Capacitor && window.Capacitor.isNativePlatform && window.Capacitor.isNativePlatform());
 const onbellek = new Map(); let kuyruk = Promise.resolve(), sonIstek = 0;
 const bekle = ms => new Promise(r => setTimeout(r, ms));
-function api(yol, omur = 20000) {
-  const c = onbellek.get(yol);
+function api(url, omur = 20000) {
+  const c = onbellek.get(url);
   if (c && Date.now() - c.t < omur) return c.p;
   const p = (kuyruk = kuyruk.catch(() => {}).then(async () => {
     for (let deneme = 0; deneme < 3; deneme++) {
       const ara = 1100 - (Date.now() - sonIstek); if (ara > 0) await bekle(ara);
       sonIstek = Date.now();
-      const r = await fetch(API + yol);
+      let r;
+      try { r = await fetch(url); }
+      catch (e) { throw new Error(UYGULAMADA ? "İnternet bağlantısı yok" : "Canlı veri tarayıcıda alınamıyor (ESHOT servisi sadece Android uygulamasında çalışıyor)"); }
       if (r.status === 429) { await bekle(2500 * (deneme + 1)); continue; }
       if (r.status === 204) return [];
       if (!r.ok) throw new Error("Sunucu yanıtı: " + r.status);
@@ -250,16 +257,44 @@ function api(yol, omur = 20000) {
     }
     throw new Error("Sunucu yoğun (istek sınırı). Birazdan tekrar deneyin.");
   }));
-  onbellek.set(yol, {t: Date.now(), p});
-  p.catch(() => onbellek.delete(yol));
+  onbellek.set(url, {t: Date.now(), p});
+  p.catch(() => onbellek.delete(url));
   return p;
 }
 const sayi = v => typeof v === "number" ? v : parseFloat(String(v).replace(",", "."));
-async function duragaYaklasanlar(durakId) { const r = await api("duragayaklasanotobusler/" + durakId); return Array.isArray(r) ? r : []; }
-async function hattinYaklasanlari(hat, durakId) { const r = await api(`hattinyaklasanotobusleri/${hat}/${durakId}`); return Array.isArray(r) ? r : []; }
+// Yeni servisin kaydını uygulamanın kullandığı biçime çevir
+function yaklasanCevir(o) {
+  return {HatNumarasi: o.lineCode, HatAdi: o.lineName || `${o.starting || ""} - ${o.ending || ""}`, OtobusId: o.plate || o.vehicleNo,
+    KalanDurakSayisi: Math.max(0, (o.targetStationOrder ?? 0) - (o.stationOrder ?? 0)),
+    EngelliMi: !!o.disabled, BisikletAparatliMi: !!o.bicycle, Klima: !!o.airConditioner, Elektrikli: !!o.electric,
+    sureSn: typeof o.durationToTarget === "number" ? o.durationToTarget : null, mesafeM: o.distanceToTarget ?? null,
+    sonrakiDurak: o.nextStationName || "", lat: o.currentLocation?.lat, lon: o.currentLocation?.lng};
+}
+async function duragaYaklasanlar(durakId) {
+  try {
+    const r = await api(API_YENI + "Araclar/DuragaYaklasanOtobusler?durakKodu=" + encodeURIComponent(durakId));
+    return (r?.Data?.data || []).map(yaklasanCevir);
+  } catch (e) {
+    try { const r = await api(API_ESKI + "duragayaklasanotobusler/" + durakId); if (Array.isArray(r)) return r; } catch (_) {}
+    throw e;
+  }
+}
+async function hattinYaklasanlari(hat, durakId) {
+  return (await duragaYaklasanlar(durakId)).filter(o => String(o.HatNumarasi) === String(hat));
+}
 async function hatKonumlari(hat) {
-  const r = await api("hatotobuskonumlari/" + hat, 15000);
-  return (r?.HatOtobusKonumlari || []).map(o => ({id: o.OtobusId, yon: o.Yon, lat: sayi(o.KoorX), lon: sayi(o.KoorY)})).filter(o => o.lat && o.lon);
+  try {
+    const r = await api(API_YENI + "Araclar/AraclarinKonumlariniGetir?hatNo=" + encodeURIComponent(hat), 15000);
+    const simdi = Date.now();
+    return (r?.Data || []).filter(o => o.Kontak !== 0).map(o => {
+      const m = /^(\d+)\.(\d+)\.(\d+) (\d+):(\d+):(\d+)$/.exec(o.Tarih || ""); const t = m ? new Date(+m[3], m[2] - 1, +m[1], +m[4], +m[5], +m[6]).getTime() : simdi;
+      return {id: o.PlakaNo, yon: o.Yon, lat: sayi(o.Enlem), lon: sayi(o.Boylam), hiz: o.Hiz, eski: simdi - t > 10 * 60000};
+    }).filter(o => o.lat && o.lon && !o.eski);
+  } catch (e) {
+    try { const r = await api(API_ESKI + "hatotobuskonumlari/" + hat, 15000);
+      return (r?.HatOtobusKonumlari || []).map(o => ({id: o.OtobusId, yon: o.Yon, lat: sayi(o.KoorX), lon: sayi(o.KoorY)})).filter(o => o.lat && o.lon); } catch (_) {}
+    throw e;
+  }
 }
 // Otobüs hat numarası → o hattın bu duraktan geçen deseni (dakika tahmini için)
 function desenBul(hatNo, durakKey) {
@@ -481,12 +516,14 @@ function canliHtml(liste, durakKey, enFazla = 20) {
   if (!liste.length) return '<div class="bilgi">Şu an bu durağa yaklaşan otobüs görünmüyor (gece saatlerinde normal).</div>';
   return liste.slice().sort((a, b) => a.KalanDurakSayisi - b.KalanDurakSayisi).slice(0, enFazla).map(o => {
     const ds = desenBul(o.HatNumarasi, durakKey);
-    const dk = ds ? Math.round(durakArasiDk(ds[0], ds[1], o.KalanDurakSayisi)) : Math.round(o.KalanDurakSayisi * 1.5);
+    // ESHOT'un verdiği varış süresi varsa onu kullan, yoksa tarifeden tahmin et
+    const dk = o.sureSn != null ? Math.max(1, Math.round(o.sureSn / 60))
+      : ds ? Math.round(durakArasiDk(ds[0], ds[1], o.KalanDurakSayisi)) : Math.round(o.KalanDurakSayisi * 1.5);
     const hatKey = ds ? V.desenler[ds[0]].h : null;
     return `<div class="canli">${hatKey ? rozet(hatKey) : `<span class="rozet">${ESC(o.HatNumarasi)}</span>`}
       <div style="min-width:0"><div style="font-size:13px;font-weight:600">${ESC(o.HatAdi || "")}</div>
-      <div class="alt">${o.EngelliMi ? "♿ " : ""}${o.BisikletAparatliMi ? "🚲 " : ""}Araç ${ESC(o.OtobusId)}</div></div>
-      <div class="sure"><b>${o.KalanDurakSayisi === 0 ? "Durakta" : "~" + dk + " dk"}</b><small>${o.KalanDurakSayisi} durak önce</small></div></div>`;
+      <div class="alt">${o.EngelliMi ? "♿ " : ""}${o.BisikletAparatliMi ? "🚲 " : ""}${o.Klima ? "❄️ " : ""}${ESC(o.OtobusId)}${o.sonrakiDurak ? " · şimdi: " + ESC(o.sonrakiDurak) + " yakını" : ""}</div></div>
+      <div class="sure"><b>${o.KalanDurakSayisi === 0 && (o.mesafeM == null || o.mesafeM < 150) ? "Durakta" : (o.sureSn != null ? "" : "~") + dk + " dk"}</b><small>${o.KalanDurakSayisi} durak${o.mesafeM != null ? " · " + (o.mesafeM < 1000 ? Math.round(o.mesafeM) + " m" : (o.mesafeM / 1000).toFixed(1) + " km") : ""}</small></div></div>`;
   }).join("");
 }
 function tarifeListesi(d, enFazla = 12) {
@@ -771,11 +808,12 @@ async function canliAyak(hatNo, durakKey, pi, i, n) {
     if (seciliSecenek !== n) return;
     otobusKatmani.clearLayers();
     for (const o of konumlar) L.marker([o.lat, o.lon], {icon: L.divIcon({className: "otobus-ik", html: "🚌", iconSize: [26, 26]})})
-      .bindTooltip(`Hat ${ESC(hatNo)} · araç ${ESC(o.id)}`).addTo(otobusKatmani);
+      .bindTooltip(`Hat ${ESC(hatNo)} · ${ESC(o.id)}${o.hiz != null ? " · " + o.hiz + " km/s" : ""}`).addTo(otobusKatmani);
     const el = document.getElementById("ayakCanli"); if (!el) return;
     if (!yaklasan.length) { el.innerHTML = `Canlı: şu an bu durağa yaklaşan ${ESC(hatNo)} görünmüyor · haritada ${konumlar.length} araç`; return; }
     el.innerHTML = '<span class="nokta"></span>Canlı: ' + yaklasan.sort((a, b) => a.KalanDurakSayisi - b.KalanDurakSayisi).slice(0, 3)
-      .map(o => o.KalanDurakSayisi === 0 ? "<b>durakta</b>" : `<b>~${Math.round(durakArasiDk(pi, i, o.KalanDurakSayisi))} dk</b> (${o.KalanDurakSayisi} durak)`).join(", ");
+      .map(o => o.KalanDurakSayisi === 0 && (o.mesafeM == null || o.mesafeM < 150) ? "<b>durakta</b>"
+        : `<b>${o.sureSn != null ? Math.max(1, Math.round(o.sureSn / 60)) : "~" + Math.round(durakArasiDk(pi, i, o.KalanDurakSayisi))} dk</b> (${o.KalanDurakSayisi} durak)`).join(", ");
   } catch (e) {
     const el = document.getElementById("ayakCanli"); if (el) el.textContent = "Canlı veri alınamadı: " + e.message;
   }
@@ -910,7 +948,7 @@ konumaDon();
 /* =====================================================================
    PWA: çevrimdışı önbellek + "Yükle" düğmesi (sadece https/localhost'ta çalışır)
    ===================================================================== */
-if ("serviceWorker" in navigator && (location.protocol === "https:" || location.hostname === "localhost")) {
+if (!UYGULAMADA && "serviceWorker" in navigator && (location.protocol === "https:" || location.hostname === "localhost")) {
   navigator.serviceWorker.register("sw.js").catch(() => {});
 }
 let yuklemeIstegi = null;

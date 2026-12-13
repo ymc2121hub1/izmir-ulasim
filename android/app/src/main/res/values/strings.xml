@@ -1,0 +1,7 @@
+<?xml version='1.0' encoding='utf-8'?>
+<resources>
+    <string name="app_name">İzmir Ulaşım</string>
+    <string name="title_activity_main">İzmir Ulaşım</string>
+    <string name="package_name">com.ymc2121hub1.izmirulasim</string>
+    <string name="custom_url_scheme">com.ymc2121hub1.izmirulasim</string>
+</resources>
