@@ -935,12 +935,17 @@ konumaDon();
   const b = V.bilgi || {}, bugun = new Date(), mesaj = [];
   const tarih = s => s && s.length === 8 ? new Date(+s.slice(0, 4), +s.slice(4, 6) - 1, +s.slice(6, 8), 23, 59) : null;
   const yaz = d => d.toLocaleDateString("tr-TR");
-  for (const [t, s] of Object.entries(b.bitis || {})) { const d = tarih(s); if (d && d < bugun) mesaj.push(`${TUR_AD[t]} tarifesinin süresi ${yaz(d)} tarihinde dolmuş`); }
   const o = b.olusturma ? new Date(b.olusturma) : null;
+  // Sadece veri üretildiğinde geçerli olup sonradan süresi dolan tarifeler için uyar.
+  // (İZBAN gibi bazı kurumlar dosyaya sabit/eski bir bitiş tarihi yazıyor: onlar dikkate alınmaz.)
+  for (const [t, s] of Object.entries(b.bitis || {})) {
+    const d = tarih(s);
+    if (d && d < bugun && (!o || d >= new Date(o.getTime() - 60 * 864e5))) mesaj.push(`${TUR_AD[t]} tarifesinin süresi ${yaz(d)} tarihinde dolmuş`);
+  }
   if (o && (bugun - o) / 864e5 > 45) mesaj.push(`veriler ${yaz(o)} tarihli`);
   if (mesaj.length) {
     const el = document.getElementById("uyari");
-    el.innerHTML = `⚠️ <span>${ESC(mesaj.join("; "))}. Sefer saatleri değişmiş olabilir; bilgisayarda <b>guncelle.bat</b> ile verileri yenileyin.</span><button title="Kapat" onclick="this.parentElement.hidden=true">✕</button>`;
+    el.innerHTML = `⚠️ <span>${ESC(mesaj.join("; "))}. Sefer saatleri değişmiş olabilir; veriler yenilenince bu uyarı kendiliğinden kalkar.</span><button title="Kapat" onclick="this.parentElement.hidden=true">✕</button>`;
     el.hidden = false;
   }
 }
