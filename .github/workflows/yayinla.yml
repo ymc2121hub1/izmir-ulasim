@@ -32,6 +32,8 @@ jobs:
       # Haftalık / elle çalıştırmada: tarifeleri, vapur ve dolmuş verisini yenile
       - name: Verileri güncelle
         if: github.event_name != 'push'
+        timeout-minutes: 20          # takılırsa yayını engellemesin
+        continue-on-error: true      # başarısız olursa site mevcut veriyle yayınlanır
         env:
           IZMIR_DATA: data
           IZMIR_PAKETSIZ: "1"
@@ -40,6 +42,7 @@ jobs:
 
       - name: Değişiklikleri depoya kaydet
         if: github.event_name != 'push'
+        continue-on-error: true
         run: |
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"

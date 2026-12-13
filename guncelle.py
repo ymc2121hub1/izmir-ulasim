@@ -32,7 +32,7 @@ DOLMUS = "https://minibusguzergahlari.izmir.bel.tr/api/minibus"
 UA = {"User-Agent": "Mozilla/5.0 (IzmirUlasim veri guncelleme)"}
 
 
-def al(url, zaman_asimi=120, deneme=4):
+def al(url, zaman_asimi=60, deneme=3):
     for k in range(deneme):
         try:
             with urllib.request.urlopen(urllib.request.Request(url, headers=UA), timeout=zaman_asimi) as r:
@@ -57,7 +57,7 @@ def gtfs_guncelle():
     for ad, url in GTFS.items():
         print(f"  {ad} indiriliyor…", end=" ", flush=True)
         try:
-            veri = al(url, zaman_asimi=300)
+            veri = al(url, zaman_asimi=180, deneme=2)
             z = zipfile.ZipFile(io.BytesIO(veri))
             adlar = {os.path.basename(n): n for n in z.namelist()}
             if "stops.txt" not in adlar or "stop_times.txt" not in adlar:
