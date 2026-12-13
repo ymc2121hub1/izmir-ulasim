@@ -1,0 +1,17 @@
+{
+  "name": "İzmir Ulaşım",
+  "short_name": "İzmir Ulaşım",
+  "description": "İzmir otobüs, metro, İZBAN, tramvay ve vapur: yakın duraklar, canlı otobüs ve rota planlama",
+  "lang": "tr",
+  "start_url": "./",
+  "scope": "./",
+  "display": "standalone",
+  "orientation": "portrait",
+  "background_color": "#0b5cab",
+  "theme_color": "#0b5cab",
+  "icons": [
+    {"src": "ikon/ikon-192.png", "sizes": "192x192", "type": "image/png", "purpose": "any"},
+    {"src": "ikon/ikon-512.png", "sizes": "512x512", "type": "image/png", "purpose": "any"},
+    {"src": "ikon/ikon-maskable-512.png", "sizes": "512x512", "type": "image/png", "purpose": "maskable"}
+  ]
+}
