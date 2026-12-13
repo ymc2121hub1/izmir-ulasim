@@ -1,7 +1,7 @@
 // İzmir Ulaşım - çevrimdışı önbellek (service worker)
 // Uygulama dosyaları telefonda saklanır; canlı ESHOT verisi her zaman internetten gelir.
 // Dosyalar güncellenince SURUM'ü artırın: telefonlar yeni sürümü indirir.
-const SURUM = "izmir-ulasim-v1";
+const SURUM = "izmir-ulasim-v2";
 const UYGULAMA = [
   "./", "./index.html", "./veri.js", "./dolmus.js", "./manifest.webmanifest",
   "./lib/leaflet.js", "./lib/leaflet.css",
