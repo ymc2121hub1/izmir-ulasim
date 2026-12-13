@@ -18,7 +18,8 @@ import io, json, math, os, re, shutil, sys, time, urllib.request, urllib.error, 
 
 BURASI = os.path.dirname(os.path.abspath(__file__))
 PROJE = os.path.abspath(os.path.join(BURASI, ".."))
-DATA = os.path.join(PROJE, "data")
+# GitHub otomasyonunda veri klasörü depo içindedir (IZMIR_DATA ile verilir)
+DATA = os.environ.get("IZMIR_DATA") or os.path.join(PROJE, "data")
 
 GTFS = {
     "bus-eshot-gtfs": "https://www.eshot.gov.tr/gtfs/bus-eshot-gtfs.zip",
@@ -160,7 +161,7 @@ def dolmus_guncelle():
 
 
 # ---------------------------------------------------------------- 4-5) Üret + paketle
-def telefon_paketi():
+def surum_yenile():
     # telefonlardaki uygulama yeni sürümü indirsin diye önbellek sürümünü değiştir
     sw = os.path.join(BURASI, "sw.js")
     with open(sw, encoding="utf-8") as f:
@@ -168,6 +169,10 @@ def telefon_paketi():
     icerik = re.sub(r'const SURUM = "[^"]*";', f'const SURUM = "izmir-ulasim-{datetime.datetime.now():%Y%m%d%H%M}";', icerik)
     with open(sw, "w", encoding="utf-8") as f:
         f.write(icerik)
+
+
+def telefon_paketi():
+    surum_yenile()
     zip_yol = os.path.join(PROJE, "izmir-ulasim-telefon.zip")
     with zipfile.ZipFile(zip_yol, "w", zipfile.ZIP_DEFLATED) as z:
         for ad in ("index.html", "veri.js", "dolmus.js", "manifest.webmanifest", "sw.js"):
@@ -187,14 +192,21 @@ def main():
     if not hizli:
         print("2) Vapur saatleri"); vapur_guncelle()
         print("3) Dolmuş hatları"); dolmus_guncelle()
+    eksik = [ad for ad in GTFS if not os.path.exists(os.path.join(DATA, ad, "stops.txt"))]
+    if eksik:
+        print(f"\nDURDURULDU: şu tarifeler yok, mevcut uygulama verisi değiştirilmedi: {', '.join(eksik)}")
+        sys.exit(1)
     print("4) veri.js / dolmus.js üretiliyor")
     sys.argv = [sys.argv[0], DATA]
     sys.path.insert(0, BURASI)
     import veri_hazirla
     veri_hazirla.DATA = DATA
     veri_hazirla.main()
-    print("5) Telefon paketi"); telefon_paketi()
-    print("\nBİTTİ. Telefonda: izmir-ulasim-telefon.zip'i aynı klasöre ayıklayın, yerel sunucuyu başlatıp uygulamayı bir kez açın.")
+    if os.environ.get("IZMIR_PAKETSIZ"):
+        surum_yenile()
+    else:
+        print("5) Telefon paketi"); telefon_paketi()
+    print("\nBİTTİ." + ("" if os.environ.get("IZMIR_PAKETSIZ") else " Telefonda: izmir-ulasim-telefon.zip'i aynı klasöre ayıklayın, yerel sunucuyu başlatıp uygulamayı bir kez açın."))
 
 
 if __name__ == "__main__":

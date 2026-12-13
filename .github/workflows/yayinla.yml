@@ -1,0 +1,59 @@
+name: Verileri güncelle ve yayınla
+
+on:
+  push:
+    branches: [main]
+  schedule:
+    - cron: "17 3 * * 1"      # her Pazartesi 06:17 (Türkiye saati)
+  workflow_dispatch:           # Actions sekmesinden elle de çalıştırılabilir
+
+permissions:
+  contents: write
+  pages: write
+  id-token: write
+
+concurrency:
+  group: pages
+  cancel-in-progress: false
+
+jobs:
+  yayinla:
+    runs-on: ubuntu-latest
+    environment:
+      name: github-pages
+      url: ${{ steps.deploy.outputs.page_url }}
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      # Haftalık / elle çalıştırmada: tarifeleri, vapur ve dolmuş verisini yenile
+      - name: Verileri güncelle
+        if: github.event_name != 'push'
+        env:
+          IZMIR_DATA: data
+          IZMIR_PAKETSIZ: "1"
+          PYTHONIOENCODING: utf-8
+        run: python guncelle.py
+
+      - name: Değişiklikleri depoya kaydet
+        if: github.event_name != 'push'
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add veri.js dolmus.js sw.js data/izdeniz-vapur.json data/dolmus-hatlari.json
+          git diff --cached --quiet || (git commit -m "Haftalık veri güncellemesi" && git push)
+
+      - name: Site dosyalarını hazırla
+        run: |
+          mkdir _site
+          cp -r index.html veri.js dolmus.js manifest.webmanifest sw.js lib ikon .nojekyll _site/
+
+      - uses: actions/configure-pages@v5
+      - uses: actions/upload-pages-artifact@v3
+        with:
+          path: _site
+      - id: deploy
+        uses: actions/deploy-pages@v4

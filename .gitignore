@@ -1,0 +1,5 @@
+data/*-gtfs/
+data/*.yeni/
+_site/
+__pycache__/
+*.zip
