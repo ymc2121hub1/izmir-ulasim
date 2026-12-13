@@ -53,6 +53,7 @@ def dakika(s):
 
 
 def main():
+    bitis = {}             # tür -> tarifenin geçerlilik bitişi (YYYYMMDD)
     duraklar = []          # [anahtar, ad, lat, lon, tür]
     hatlar = {}            # hatAnahtarı -> {n, l, t, c}
     desenler = []          # güzergah desenleri
@@ -89,8 +90,14 @@ def main():
 
         # hangi servis hangi gün tipinde çalışır
         servis_gun = {}
+        if K.var_mi("feed_info.txt"):
+            for r in K.oku("feed_info.txt"):
+                if (r.get("feed_end_date") or "").strip():
+                    bitis[tur] = max(bitis.get(tur, ""), r["feed_end_date"].strip())
         if K.var_mi("calendar.txt"):
             for r in K.oku("calendar.txt"):
+                if (r.get("end_date") or "").strip() and "feed_end_date" not in r:
+                    bitis[tur] = max(bitis.get(tur, ""), r["end_date"].strip())
                 g = []
                 if any(r[x] == "1" for x in ("monday", "tuesday", "wednesday", "thursday", "friday")):
                     g.append("wd")
@@ -186,7 +193,9 @@ def main():
         if not p["hs"]:
             p["hs"] = ad.get(p["s"][-1], "")
 
-    veri = {"duraklar": duraklar, "hatlar": hatlar, "desenler": desenler}
+    import datetime
+    veri = {"duraklar": duraklar, "hatlar": hatlar, "desenler": desenler,
+            "bilgi": {"olusturma": datetime.date.today().isoformat(), "bitis": bitis}}
     cikti = os.path.join(BURASI, "veri.js")
     with open(cikti, "w", encoding="utf-8") as f:
         f.write("window.IZMIR_VERI=")
