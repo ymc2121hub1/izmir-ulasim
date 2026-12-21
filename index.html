@@ -41,8 +41,28 @@
   .oneri-kutu .eylem{font-weight:600;color:var(--mavi)}
   .oneri-kutu .ipucu{cursor:default;color:var(--soluk);font-size:12.5px}
   .secim-modu #harita{cursor:crosshair}
-  #secimBandi{display:none;position:fixed;left:50%;transform:translateX(-50%);z-index:1002;top:120px;background:#111827;color:#fff;border-radius:20px;padding:8px 14px;font-size:13px;box-shadow:0 4px 14px rgba(0,0,0,.3);white-space:nowrap}
-  #secimBandi button{margin-left:8px;border:0;background:#374151;color:#fff;border-radius:12px;padding:3px 9px;cursor:pointer}
+  #secimBandi{display:none;position:fixed;left:50%;transform:translateX(-50%);z-index:1002;top:120px;width:min(94vw,460px);background:#111827;color:#fff;border-radius:14px;padding:9px 10px;font-size:13px;box-shadow:0 4px 18px rgba(0,0,0,.35)}
+  #secimBandi .sb-ust{display:flex;align-items:center;gap:8px}
+  #secimBandi .sb-ust span{flex:1}
+  #secimBandi button{border:0;background:#374151;color:#fff;border-radius:10px;padding:5px 10px;cursor:pointer;font-size:13px}
+  #adresForm{display:flex;gap:6px;margin-top:8px}
+  #adresForm input{flex:1;min-width:0;border:0;border-radius:9px;padding:9px 10px;font-size:15px;color:var(--metin)}
+  #adresForm button{background:#e53935;font-weight:700;padding:0 14px}
+  #adresSonuc{max-height:34vh;overflow:auto;margin-top:6px}
+  #adresSonuc div{display:flex;gap:8px;align-items:flex-start;padding:7px 4px;border-top:1px solid #374151;cursor:pointer;line-height:1.35}
+  #adresSonuc div:hover{background:#1f2937}
+  #adresSonuc b{color:#fff}#adresSonuc small{color:#9ca3af;display:block}
+  #adresSonuc .no{flex:none;width:22px;height:22px;border-radius:50%;border:3px solid #e53935;color:#fff;font:700 11px/16px system-ui;text-align:center}
+  .adres-halka{width:34px;height:34px;border-radius:50%;border:5px solid #e53935;background:rgba(255,255,255,.88);color:#b71c1c;font:800 13px/24px system-ui;text-align:center;box-shadow:0 1px 6px rgba(0,0,0,.35)}
+  #favBtn{border:0;border-radius:8px;background:rgba(255,255,255,.18);color:#fff;font-size:13px;font-weight:700;padding:5px 9px;cursor:pointer}
+  #yukleBtn{margin-left:0!important}
+  .ust-sag{margin-left:auto;display:flex;gap:6px}
+  .fav-ekle{border:0;background:#fff4ce;color:#8a6d00;border-radius:8px;height:32px;padding:0 9px;font-size:15px;cursor:pointer;flex:none}
+  .fav-ekle.var{background:#ffd54f;color:#5c4400}
+  .fav-kart .satir{gap:8px}
+  .fav-kart .sil{border:0;background:var(--zemin);border-radius:8px;width:34px;height:34px;cursor:pointer;flex:none}
+  .fav-kart input{border:1px solid var(--cizgi);border-radius:8px;padding:6px 8px;font-size:15px;width:100%}
+  #bildirim{position:fixed;left:50%;bottom:90px;transform:translateX(-50%);background:#111827;color:#fff;padding:8px 14px;border-radius:18px;font-size:13px;z-index:1003;display:none}
   .secim-modu #secimBandi{display:block}
   @media (max-width:560px){ #konumSec .uzun{display:none} .arama.nereden input{padding-right:64px} #aramalar{gap:6px} .arama input{font-size:14px} }
   .oneri-kutu{position:absolute;z-index:5;left:0;right:0;top:52px;background:#fff;border-radius:10px;box-shadow:0 8px 24px rgba(0,0,0,.18);max-height:50vh;overflow:auto;display:none}
@@ -146,11 +166,14 @@
     body.rota-kucuk .rota-bar .rozet-ozet{display:inline-flex}
     body.rota-kucuk #konumBtn{bottom:calc(64px + env(safe-area-inset-bottom))}
   }
+  #ust h1{flex-wrap:nowrap;min-width:0}
+  #ust h1 #durum{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+  @media (max-width:560px){ #favBtn .uzun{display:none} #favBtn{font-size:16px;padding:3px 8px} #ust h1{font-size:16px} }
 </style>
 </head>
 <body class="yakin-kapali">
 <div id="ust">
-  <h1>🚌 İzmir Ulaşım <small id="durum">veriler yükleniyor…</small><button id="yukleBtn" hidden>📲 Yükle</button></h1>
+  <h1>🚌 İzmir Ulaşım <small id="durum">veriler yükleniyor…</small><span class="ust-sag"><button id="favBtn" title="Favori rotalar">⭐<span class="uzun"> Favoriler</span></button><button id="yukleBtn" hidden>📲 Yükle</button></span></h1>
   <div id="aramalar">
     <div class="arama nereden">
       <span class="baslikcik">🟢 Nereden</span>
@@ -167,7 +190,12 @@
     </div>
   </div>
 </div>
-<div id="secimBandi"><span id="secimYazi">🗺️ Haritada bir yere dokunun</span> <button onclick="secimBitir()">Vazgeç</button></div>
+<div id="secimBandi">
+  <div class="sb-ust"><span id="secimYazi">🗺️ Haritada bir yere dokunun</span><button onclick="secimBitir()">Vazgeç</button></div>
+  <form id="adresForm" autocomplete="off"><input id="adresAra" type="search" enterkeyhint="search" placeholder="Adres ara: Buca Yeşilbağlar, 637/50 Sokak…"><button type="submit">Ara</button></form>
+  <div id="adresSonuc"></div>
+</div>
+<div id="bildirim"></div>
 <div id="uyari" hidden></div>
 <div id="harita"></div>
 <button id="konumBtn" title="Haritayı konumuma getir">🎯</button>
@@ -428,17 +456,57 @@ let secimModu = null;
 function haritaBoyut() { setTimeout(() => harita.invalidateSize(), 60); }
 function secimBasla(tur) {
   secimModu = tur;
-  document.getElementById("secimYazi").textContent = tur === "hedef" ? "🏁 Gideceğiniz yere dokunun" : "🟢 Yola çıkacağınız yere dokunun";
+  document.getElementById("secimYazi").textContent = tur === "hedef" ? "🏁 Gideceğiniz yere dokunun ya da adres arayın" : "🟢 Yola çıkacağınız yere dokunun ya da adres arayın";
   document.getElementById("secimBandi").style.top = (document.getElementById("ust").offsetHeight + 10) + "px";
   document.querySelectorAll(".oneri-kutu").forEach(k => k.style.display = "none");
   harita.closePopup(); document.body.classList.add("secim-modu"); haritaBoyut();
 }
-function secimBitir() { secimModu = null; document.body.classList.remove("secim-modu"); haritaBoyut(); }
-harita.on("click", e => {
-  if (!secimModu) return;
+function secimBitir() {
+  secimModu = null; document.body.classList.remove("secim-modu"); adresKatmani.clearLayers();
+  document.getElementById("adresSonuc").innerHTML = ""; document.getElementById("adresAra").value = ""; haritaBoyut();
+}
+// Seçim modunda bir nokta seçildi (haritaya dokunma ya da adres sonucu)
+function secimUygula(lat, lon, ad) {
   const tur = secimModu; secimBitir();
-  if (tur === "hedef") hedefNokta(e.latlng.lat, e.latlng.lng);
-  else buradanBasla(e.latlng.lat, e.latlng.lng, "Haritada seçilen nokta");
+  if (tur === "hedef") hedefNokta(lat, lon, ad);
+  else buradanBasla(lat, lon, ad || "Haritada seçilen nokta");
+}
+harita.on("click", e => { if (secimModu) secimUygula(e.latlng.lat, e.latlng.lng); });
+
+/* ---- Adres arama (OpenStreetMap Nominatim; İzmir ve çevresiyle sınırlı, arama başına 1 istek) ---- */
+const adresKatmani = L.layerGroup().addTo(harita);
+let adresSonuclari = [];
+function adresKisaAd(r) {
+  const a = r.address || {};
+  const ana = r.name || a.road || a.neighbourhood || a.suburb || (r.display_name || "").split(",")[0];
+  const yer = [a.suburb || a.neighbourhood || a.quarter, a.town || a.city_district || a.county].filter(x => x && x !== ana);
+  return {ana, alt: [...new Set(yer)].join(", ")};
+}
+async function adresBul(q) {
+  const kutu = document.getElementById("adresSonuc");
+  kutu.innerHTML = '<div style="cursor:default;color:#9ca3af">Aranıyor…</div>'; adresKatmani.clearLayers();
+  const url = "https://nominatim.openstreetmap.org/search?format=jsonv2&addressdetails=1&limit=8&accept-language=tr&countrycodes=tr"
+    + "&viewbox=26.2,39.4,28.5,37.8&bounded=1&q=" + encodeURIComponent(q);
+  try {
+    const r = await fetch(url); if (!r.ok) throw new Error("Sunucu yanıtı: " + r.status);
+    adresSonuclari = (await r.json()).map(x => ({lat: +x.lat, lon: +x.lon, ...adresKisaAd(x)}));
+  } catch (e) { kutu.innerHTML = `<div style="cursor:default;color:#fca5a5">Arama yapılamadı: ${ESC(e.message)}</div>`; return; }
+  if (!adresSonuclari.length) { kutu.innerHTML = '<div style="cursor:default;color:#9ca3af">Sonuç bulunamadı. Mahalle ya da sokak adını farklı yazmayı deneyin (ör. "637/50 Sokak Buca").</div>'; return; }
+  kutu.innerHTML = adresSonuclari.map((x, i) => `<div data-i="${i}"><span class="no">${i + 1}</span><span><b>${ESC(x.ana)}</b><small>${ESC(x.alt)}</small></span></div>`).join("");
+  adresSonuclari.forEach((x, i) => L.marker([x.lat, x.lon], {zIndexOffset: 2000, icon: L.divIcon({className: "", html: `<div class="adres-halka">${i + 1}</div>`, iconSize: [34, 34]})})
+    .bindTooltip(`${x.ana}${x.alt ? " · " + x.alt : ""}`, {direction: "top", offset: [0, -16]})
+    .on("click", () => secimUygula(x.lat, x.lon, x.ana)).addTo(adresKatmani));
+  const sinir = L.latLngBounds(adresSonuclari.map(x => [x.lat, x.lon]));
+  const ust = document.getElementById("secimBandi").getBoundingClientRect().bottom - document.getElementById("harita").getBoundingClientRect().top;
+  harita.fitBounds(sinir, {paddingTopLeft: [40, Math.max(40, ust + 30)], paddingBottomRight: [40, 40], maxZoom: 16});
+}
+document.getElementById("adresForm").addEventListener("submit", e => {
+  e.preventDefault(); const q = document.getElementById("adresAra").value.trim();
+  if (q.length >= 2) { document.getElementById("adresAra").blur(); adresBul(q); }
+});
+document.getElementById("adresSonuc").addEventListener("click", e => {
+  const el = e.target.closest("[data-i]"); if (!el) return; const x = adresSonuclari[+el.dataset.i];
+  secimUygula(x.lat, x.lon, x.ana);
 });
 document.getElementById("hedefSec").onclick = e => { e.stopPropagation(); secimBasla("hedef"); };
 // 🎯: başlangıcı değiştirmeden haritayı gerçek konuma getir
@@ -660,7 +728,7 @@ document.addEventListener("click", e => { if (!e.target.closest(".arama")) docum
 let hedef = null, hedefIsareti = null, secenekler = [], seciliSecenek = -1, canliZamanlayici = null;
 function baslangicDurak(key) { const d = DURAK.get(key); buradanBasla(d.lat, d.lon, d.n); }
 function hedefDurak(key) { const d = DURAK.get(key); harita.closePopup(); ara.value = d.n; hedefAyarla(d.lat, d.lon, d.n); }
-function hedefNokta(lat, lon) { harita.closePopup(); ara.value = "Haritada seçilen nokta"; hedefAyarla(lat, lon, "Haritada seçilen nokta"); }
+function hedefNokta(lat, lon, ad) { harita.closePopup(); ad = ad || "Haritada seçilen nokta"; ara.value = ad; hedefAyarla(lat, lon, ad); }
 function hedefAyarla(lat, lon, ad) {
   hedef = {lat, lon, ad};
   if (!hedefIsareti) hedefIsareti = L.marker([lat, lon], {icon: L.divIcon({className: "hedef-ik", html: "🏁", iconSize: [28, 28], iconAnchor: [6, 26]})}).addTo(harita);
@@ -831,6 +899,7 @@ function rotaPaneli() {
       <button class="geri" onclick="event.stopPropagation();hedefTemizle();ara.value=''" title="Rotayı kapat">✕</button>
       <h2>🏁 ${ESC(hedef.ad)}</h2>
       <span class="rozet-ozet">${ozet}</span>
+      <button class="fav-ekle ${favBul() >= 0 ? "var" : ""}" onclick="event.stopPropagation();favDegistir()" title="Favorilere ekle / çıkar">${favBul() >= 0 ? "★" : "☆"}</button>
       <button class="kucult" onclick="event.stopPropagation();rotaKucukAyarla(!rotaKucuk)" title="${rotaKucuk ? "Büyüt" : "Küçült"}">${rotaKucuk ? "▴" : "▾"}</button>
     </div>
     <div class="alt" style="margin:-4px 0 10px">🟢 Başlangıç: ${manuel ? ESC(konumKaynak) : "mevcut konumunuz"}${manuel ? ` · <a href="#" onclick="konumaDon();return false">konumuma dön</a>` : ""}</div>
@@ -1001,6 +1070,60 @@ function dolmusCiz(ri) {
   rotaKatmani.eachLayer(l => l.bringToFront && l.bringToFront());
   harita.fitBounds(dolmusCizgi.getBounds(), {padding: [40, 40]});
 }
+
+/* =====================================================================
+   11) FAVORİ ROTALAR (bu cihazda saklanır)
+   ===================================================================== */
+const FAV_ANAHTAR = "izmirUlasim.favoriler";
+function favOku() { try { return JSON.parse(localStorage.getItem(FAV_ANAHTAR) || "[]"); } catch (e) { return []; } }
+function favYaz(l) { try { localStorage.setItem(FAV_ANAHTAR, JSON.stringify(l)); } catch (e) { bildir("Favoriler kaydedilemedi"); } }
+const yakinMi = (a, b) => a && b && mesafe(a.lat, a.lon, b.lat, b.lon) < 60;
+function favBul() {   // şu anki başlangıç + hedef favorilerde mi?
+  if (!hedef) return -1;
+  return favOku().findIndex(f => yakinMi(f.hedef, hedef) && (f.bas ? (manuel && yakinMi(f.bas, konum)) : !manuel));
+}
+function bildir(m) { const b = document.getElementById("bildirim"); b.textContent = m; b.style.display = "block"; clearTimeout(bildir.t); bildir.t = setTimeout(() => b.style.display = "none", 2200); }
+function favDegistir() {
+  const l = favOku(), i = favBul();
+  if (i >= 0) { l.splice(i, 1); favYaz(l); bildir("Favorilerden çıkarıldı"); }
+  else {
+    l.push({id: Date.now(), ad: (manuel ? konumKaynak + " → " : "") + hedef.ad,
+            bas: manuel ? {lat: konum.lat, lon: konum.lon, ad: konumKaynak} : null, hedef: {lat: hedef.lat, lon: hedef.lon, ad: hedef.ad}});
+    favYaz(l); bildir("⭐ Favorilere eklendi");
+  }
+  const btn = document.querySelector(".fav-ekle"); if (btn) { const var_ = favBul() >= 0; btn.classList.toggle("var", var_); btn.textContent = var_ ? "★" : "☆"; }
+}
+function favPaneli() {
+  panelAcik(); if (rotaKucuk) rotaKucukAyarla(false); acikDurak = null;
+  const l = favOku();
+  panel.innerHTML = `
+    <div class="baslik"><button class="geri" onclick="${hedef ? "rotaPaneli()" : "yakinlarPaneli()"}">←</button><h2>⭐ Favori rotalar</h2></div>
+    ${l.length ? l.map(f => `<div class="kart fav-kart" onclick="favAc(${f.id})"><div class="satir">
+        <div style="min-width:0;flex:1" id="favAd${f.id}"><div class="ad">${ESC(f.ad)}</div>
+          <div class="alt">🟢 ${f.bas ? ESC(f.bas.ad) : "Konumum"} → 🏁 ${ESC(f.hedef.ad)}</div></div>
+        <button class="sil" title="Adını değiştir" onclick="event.stopPropagation();favAdDuzenle(${f.id})">✏️</button>
+        <button class="sil" title="Sil" onclick="event.stopPropagation();favSil(${f.id})">🗑️</button></div></div>`).join("")
+      : '<div class="bilgi">Henüz favori yok.</div>'}
+    <div class="bilgi">Eklemek için: bir rota hesaplatın, rota ekranının üstündeki <b>☆</b> düğmesine basın. "Konumum"dan başlayan favoriler her seferinde o anki konumunuzdan hesaplanır.</div>`;
+  panel.scrollTop = 0;
+}
+function favAc(id) {
+  const f = favOku().find(x => x.id === id); if (!f) return;
+  ara.value = f.hedef.ad;
+  if (f.bas) { hedef = null; baslangicAyarla(f.bas.lat, f.bas.lon, f.bas.ad, true, false); hedefAyarla(f.hedef.lat, f.hedef.lon, f.hedef.ad); }
+  else { hedefAyarla(f.hedef.lat, f.hedef.lon, f.hedef.ad); if (manuel) konumaDon(); }
+}
+function favSil(id) { favYaz(favOku().filter(x => x.id !== id)); bildir("Silindi"); favPaneli(); }
+function favAdDuzenle(id) {
+  const f = favOku().find(x => x.id === id); const el = document.getElementById("favAd" + id); if (!f || !el) return;
+  el.innerHTML = `<input value="${ESC(f.ad)}" onclick="event.stopPropagation()" onkeydown="if(event.key==='Enter'){event.preventDefault();this.blur()}" onblur="favAdKaydet(${id}, this.value)">`;
+  const inp = el.querySelector("input"); inp.focus(); inp.select();
+}
+function favAdKaydet(id, ad) {
+  const l = favOku(), f = l.find(x => x.id === id); if (f && ad.trim()) { f.ad = ad.trim(); favYaz(l); }
+  favPaneli();
+}
+document.getElementById("favBtn").onclick = () => { if (secimModu) secimBitir(); favPaneli(); };
 
 /* =====================================================================
    BAŞLAT
