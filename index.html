@@ -36,6 +36,8 @@
   .arama > button{position:absolute;right:4px;top:8px;border:0;background:none;font-size:18px;padding:6px 8px;cursor:pointer;color:var(--soluk)}
   #konumSec{right:6px;top:9px;font-size:12.5px;font-weight:600;color:var(--mavi);background:var(--mavi2);border-radius:8px;padding:6px 9px;white-space:nowrap}
   .arama.nereden input{padding-right:104px}
+  #hedefSec{right:34px!important;font-size:16px!important}
+  #ara{padding-right:72px}
   .oneri-kutu .eylem{font-weight:600;color:var(--mavi)}
   .oneri-kutu .ipucu{cursor:default;color:var(--soluk);font-size:12.5px}
   .secim-modu #harita{cursor:crosshair}
@@ -114,6 +116,23 @@
     #aramalar{max-width:900px}
   }
   @media (min-width:900px){body{grid-template-rows:auto auto minmax(0,1fr)}#uyari{grid-column:1 / 3;grid-row:2}#harita{grid-row:3}#panel{grid-row:3}}
+  /* Yakınımdakiler paneli: telefonda normalde küçük bar, dokununca açılır */
+  .panel-bar{display:flex;align-items:center;gap:8px;margin:0 0 10px}
+  .panel-bar h2{font-size:16px;margin:0;flex:1}
+  .panel-bar .ozetk{font-size:12.5px;color:var(--soluk);white-space:nowrap}
+  .panel-bar .ok{display:none;font-size:14px;color:var(--mavi)}
+  @media (max-width:899px){
+    .panel-bar{cursor:pointer;min-height:28px}
+    .panel-bar .ok{display:inline}
+    body.yakin-kapali #panel{flex:0 0 auto;overflow:hidden;padding-top:10px;padding-bottom:calc(10px + env(safe-area-inset-bottom))}
+    body.yakin-kapali #panel > :not(.panel-bar){display:none}
+    body.yakin-kapali .panel-bar{margin:0}
+    body.yakin-kapali #konumBtn{bottom:calc(64px + env(safe-area-inset-bottom))}
+  }
+  /* Haritadan seçim sırasında panel gizlenir, harita tam ekran olur */
+  body.secim-modu #panel{display:none}
+  body.secim-modu #konumBtn{bottom:24px}
+  @media (min-width:900px){body.secim-modu #harita{grid-column:1 / 3}}
 </style>
 </head>
 <body>
@@ -129,12 +148,13 @@
     <div class="arama">
       <span class="baslikcik">🏁 Nereye</span>
       <input id="ara" type="search" placeholder="Durak / istasyon yazın" autocomplete="off">
+      <button id="hedefSec" title="Gidilecek yeri haritadan seç">🗺️</button>
       <button id="temizle" title="Temizle">✕</button>
       <div class="oneri-kutu" id="oneriler"></div>
     </div>
   </div>
 </div>
-<div id="secimBandi">🗺️ Başlangıç için haritada bir yere dokunun <button onclick="secimBitir()">Vazgeç</button></div>
+<div id="secimBandi"><span id="secimYazi">🗺️ Haritada bir yere dokunun</span> <button onclick="secimBitir()">Vazgeç</button></div>
 <div id="uyari" hidden></div>
 <div id="harita"></div>
 <button id="konumBtn" title="Haritayı konumuma getir">🎯</button>
@@ -388,11 +408,26 @@ document.getElementById("oneriler1").addEventListener("click", e => {
   const el = e.target.closest("[data-eylem]"); if (!el) return;
   e.currentTarget.style.display = "none";
   if (el.dataset.eylem === "gps") konumaDon();
-  else { document.getElementById("secimBandi").style.top = (document.getElementById("ust").offsetHeight + 10) + "px"; document.body.classList.add("secim-modu"); secimModu = true; }
+  else secimBasla("baslangic");
 });
-let secimModu = false;
-function secimBitir() { secimModu = false; document.body.classList.remove("secim-modu"); }
-harita.on("click", e => { if (!secimModu) return; secimBitir(); buradanBasla(e.latlng.lat, e.latlng.lng, "Haritada seçilen nokta"); });
+// Haritadan seçim: "baslangic" ya da "hedef". Seçim sürerken alt panel kapanır, harita tam ekran olur.
+let secimModu = null;
+function haritaBoyut() { setTimeout(() => harita.invalidateSize(), 60); }
+function secimBasla(tur) {
+  secimModu = tur;
+  document.getElementById("secimYazi").textContent = tur === "hedef" ? "🏁 Gideceğiniz yere dokunun" : "🟢 Yola çıkacağınız yere dokunun";
+  document.getElementById("secimBandi").style.top = (document.getElementById("ust").offsetHeight + 10) + "px";
+  document.querySelectorAll(".oneri-kutu").forEach(k => k.style.display = "none");
+  harita.closePopup(); document.body.classList.add("secim-modu"); haritaBoyut();
+}
+function secimBitir() { secimModu = null; document.body.classList.remove("secim-modu"); haritaBoyut(); }
+harita.on("click", e => {
+  if (!secimModu) return;
+  const tur = secimModu; secimBitir();
+  if (tur === "hedef") hedefNokta(e.latlng.lat, e.latlng.lng);
+  else buradanBasla(e.latlng.lat, e.latlng.lng, "Haritada seçilen nokta");
+});
+document.getElementById("hedefSec").onclick = e => { e.stopPropagation(); secimBasla("hedef"); };
 // 🎯: başlangıcı değiştirmeden haritayı gerçek konuma getir
 document.getElementById("konumBtn").onclick = () => gpsIste(g => { durumYaz(); if (g) harita.setView([g.lat, g.lon], 16); else alert("Konum alınamadı. Tarayıcının konum iznini kontrol edin."); });
 function durumYaz() { document.getElementById("durum").textContent = `${DURAK.size.toLocaleString("tr")} durak · başlangıç: ${manuel ? "seçilen yer" : konumKaynak}`; }
@@ -411,8 +446,18 @@ harita.on("contextmenu", e => {
    6) PANEL: yakınımdaki duraklar
    ===================================================================== */
 const panel = document.getElementById("panel");
+// Panel durumu: yakınımdakiler telefonda normalde kapalı (küçük bar); durak/rota panelleri hep açık
+let yakinAcik = false;
+function panelAcik() { if (document.body.classList.contains("yakin-kapali")) { document.body.classList.remove("yakin-kapali"); haritaBoyut(); } }
+function yakinAcKapa() {
+  if (window.matchMedia("(min-width:900px)").matches) return;
+  yakinAcik = !yakinAcik; document.body.classList.toggle("yakin-kapali", !yakinAcik);
+  const ok = document.querySelector(".panel-bar .ok"); if (ok) ok.textContent = yakinAcik ? "▼" : "▲";
+  panel.scrollTop = 0; haritaBoyut();
+}
 function yakinlarPaneli() {
   if (!konum) return;
+  if (!yakinAcik && !document.body.classList.contains("yakin-kapali")) { document.body.classList.add("yakin-kapali"); haritaBoyut(); }
   const yakin = yakinDuraklar(konum.lat, konum.lon, 700, 200);
   // raylı sistem istasyonlarını da 1.5 km içinde göster
   const rayli = yakinDuraklar(konum.lat, konum.lon, 1500, 400).filter(x => x.d.t !== "b" && x.m > 700).slice(0, 3);
@@ -435,7 +480,8 @@ function yakinlarPaneli() {
   for (const r of rayli) { const g = gruplar.find(g => g.ilk === r); if (g && !gosterilen.includes(g)) gosterilen.push(g); }
 
   panel.innerHTML = `
-    <div class="baslik"><h2>${manuel ? "🟢 " + ESC(konumKaynak) + " çevresi" : "Yakınımdakiler"}</h2></div>
+    <div class="panel-bar" onclick="yakinAcKapa()"><h2>${manuel ? "🟢 " + ESC(konumKaynak) + " çevresi" : "Yakınımdakiler"}</h2>
+      <span class="ozetk">${hatListesi.length} hat · ${gosterilen.length} durak</span><span class="ok">${yakinAcik ? "▼" : "▲"}</span></div>
     ${hatListesi.length ? `<div class="bolum" style="margin-top:0">Yakındaki hatlar (${hatListesi.length})</div>
     <div class="hatlar-izgara">${hatListesi.map(h => `<span class="hat-yakin" onclick="durakAc('${h.d.k}',true)" title="${ESC(HAT[h.hk].l)}">${rozet(h.hk)}<small>${ESC(h.d.n)} · ${metreYaz(h.m)}</small></span>`).join("")}</div>` : ""}
     <div class="bolum">Duraklar</div>
@@ -469,6 +515,7 @@ function durakKarti(d, m) {
    ===================================================================== */
 let acikDurak = null;
 async function durakAc(key, haritaPopup) {
+  panelAcik();
   const d = DURAK.get(key); acikDurak = key;
   const m = konum ? mesafe(konum.lat, konum.lon, d.lat, d.lon) : null;
   const hatlar = duraktanGecenHatlar(d);
@@ -610,6 +657,7 @@ function hedefTemizle() {
 // Hesaplama 2-3 sn sürebilir: önce "hesaplanıyor" yazısını göster, sonra hesapla
 let rotaSayac = 0;
 function rotaHesapla() {
+  panelAcik();
   if (!konum) { panel.innerHTML = '<div class="bilgi">Önce konumunuz alınıyor…</div>'; return; }
   const no = ++rotaSayac;
   rotaKatmani.clearLayers(); otobusKatmani.clearLayers(); clearInterval(canliZamanlayici);
@@ -751,6 +799,7 @@ function rotaHesaplaAsil() {
 }
 
 function rotaPaneli() {
+  panelAcik();
   acikDurak = null;
   const simdi = simdiDk();
   panel.innerHTML = `
