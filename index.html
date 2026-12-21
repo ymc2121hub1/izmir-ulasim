@@ -494,12 +494,25 @@ async function adresBul(q) {
   q = adresDuzelt(q);
   const kutu = document.getElementById("adresSonuc");
   kutu.innerHTML = '<div style="cursor:default;color:#9ca3af">Aranıyor…</div>'; adresKatmani.clearLayers();
-  const url = "https://nominatim.openstreetmap.org/search?format=jsonv2&addressdetails=1&limit=8&accept-language=tr&countrycodes=tr"
-    + "&viewbox=26.2,39.4,28.5,37.8&bounded=1&q=" + encodeURIComponent(q);
-  try {
-    const r = await fetch(url); if (!r.ok) throw new Error("Sunucu yanıtı: " + r.status);
-    adresSonuclari = (await r.json()).map(x => ({lat: +x.lat, lon: +x.lon, ...adresKisaAd(x)}));
-  } catch (e) { kutu.innerHTML = `<div style="cursor:default;color:#fca5a5">Arama yapılamadı: ${ESC(e.message)}</div>`; return; }
+  // 1) Nominatim; hata verir ya da sonuç bulamazsa 2) Photon (ikisi de OpenStreetMap verisi)
+  const nominatim = async () => {
+    const r = await fetch("https://nominatim.openstreetmap.org/search?format=jsonv2&addressdetails=1&limit=8&accept-language=tr&countrycodes=tr"
+      + "&viewbox=26.2,39.4,28.5,37.8&bounded=1&q=" + encodeURIComponent(q));
+    if (!r.ok) throw new Error("Sunucu yanıtı: " + r.status);
+    return (await r.json()).map(x => ({lat: +x.lat, lon: +x.lon, ...adresKisaAd(x)}));
+  };
+  const photon = async () => {
+    const r = await fetch("https://photon.komoot.io/api/?limit=8&lat=38.42&lon=27.14&bbox=26.2,37.8,28.5,39.4&q=" + encodeURIComponent(q));
+    if (!r.ok) throw new Error("Sunucu yanıtı: " + r.status);
+    return ((await r.json()).features || []).map(f => { const p = f.properties || {};
+      const ana = p.name || p.street || p.district || p.city || "";
+      const alt = [p.name && p.street && p.street !== p.name ? p.street : "", p.district || p.locality, p.city || p.county].filter(Boolean);
+      return {lat: f.geometry.coordinates[1], lon: f.geometry.coordinates[0], ana, alt: [...new Set(alt)].filter(x => x !== ana).join(", ")}; });
+  };
+  let hata = null; adresSonuclari = [];
+  try { adresSonuclari = await nominatim(); } catch (e) { hata = e; }
+  if (!adresSonuclari.length) { try { adresSonuclari = await photon(); hata = null; } catch (e) { hata = hata || e; } }
+  if (hata && !adresSonuclari.length) { kutu.innerHTML = `<div style="cursor:default;color:#fca5a5">Arama yapılamadı: ${ESC(hata.message)}</div>`; return; }
   if (!adresSonuclari.length) { kutu.innerHTML = '<div style="cursor:default;color:#9ca3af">Sonuç bulunamadı. Mahalle ya da sokak adını farklı yazmayı deneyin (ör. "637/50 Sokak Buca").</div>'; return; }
   kutu.innerHTML = adresSonuclari.map((x, i) => `<div data-i="${i}"><span class="no">${i + 1}</span><span><b>${ESC(x.ana)}</b><small>${ESC(x.alt)}</small></span></div>`).join("");
   adresSonuclari.forEach((x, i) => L.marker([x.lat, x.lon], {zIndexOffset: 2000, icon: L.divIcon({className: "", html: `<div class="adres-halka">${i + 1}</div>`, iconSize: [34, 34]})})
