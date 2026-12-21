@@ -847,15 +847,22 @@ function rotaHesaplaAsil() {
   const tekil = sonuc.sort((a, b) => puan(a) - puan(b))
     .filter(s => { const k = imza(s); if (gorulen.has(k)) return false; gorulen.add(k); return true; })
     // otobüste en az 2 durak gidilmeli (1 durak binip aktarma = anlamsız)
-    .filter(s => s.ayaklar.length === 1 || s.ayaklar.every(a => a.j - a.i >= (HAT[V.desenler[a.pi].h].t === "b" ? 2 : 1)));
+    // Otobüste tek durak binip aktarma çoğu zaman anlamsız; ama iki durak arası uzunsa (≥450 m, ör. Nato → Şirinyer Merkez) yürümeyi kısaltır
+    .filter(s => s.ayaklar.length === 1 || s.ayaklar.every(a => {
+      if (HAT[V.desenler[a.pi].h].t !== "b" || a.j - a.i >= 2) return true;
+      const p = V.desenler[a.pi], b = DURAK.get(p.s[a.i]), e = DURAK.get(p.s[a.j]);
+      return mesafe(b.lat, b.lon, e.lat, e.lon) >= 450;
+    }));
   // Gereksiz uzatılmış seçenekleri ele: hat dizisi, daha az araçlı ve en az onun kadar hızlı başka bir
   // seçeneğin hat dizisini sırasıyla içeriyorsa (ör. 484›Tramvay›M1, zaten 484›M1 varken) gösterme.
   const hatlar = s => s.ayaklar.map(a => HAT[V.desenler[a.pi].h].n);
+  const yurumeToplam = x => x.ayaklar.reduce((t, a) => t + (a.y1 || 0), 0) + (x.y2 || 0);
   const altDizi = (kisa, uzun) => { let i = 0; for (const h of uzun) if (h === kisa[i]) i++; return i === kisa.length; };
   for (let n = tekil.length - 1; n >= 0; n--) {
     const s = tekil[n], h = hatlar(s);
     if (h.length < 2) continue;
-    if (tekil.some(o => o !== s && o.ayaklar.length < s.ayaklar.length && o.toplam <= s.toplam && altDizi(hatlar(o), h))) tekil.splice(n, 1);
+    // ...ama uzatılmış seçenek belirgin şekilde daha az yürütüyorsa (≥5 dk) kalsın
+    if (tekil.some(o => o !== s && o.ayaklar.length < s.ayaklar.length && o.toplam <= s.toplam && yurumeToplam(o) <= yurumeToplam(s) + 5 && altDizi(hatlar(o), h))) tekil.splice(n, 1);
   }
   const enIyi = tekil.length ? puan(tekil[0]) : Infinity;
   const direkt = tekil.filter(s => s.ayaklar.length === 1).slice(0, 6);                         // aktarmasızlar her zaman
@@ -915,6 +922,21 @@ function rotaPaneli() {
     <div class="not">Süreler ESHOT/Metro/İZBAN/Tramvay/Vapur tarifelerinden ve canlı otobüs verisinden hesaplanan tahminlerdir. Trafik durumuna göre değişebilir.</div>`;
   dolmusGoster();
 }
+// Biniş durağından (aynı adlı karşı durak dahil) inilecek durağın 300 m yakınına giden diğer hatlar
+function ayniYoneHatlar(a) {
+  const p = V.desenler[a.pi], b = DURAK.get(p.s[a.i]), e = DURAK.get(p.s[a.j]), sure = p.o[a.j] - p.o[a.i];
+  const binis = [b, ...komsular(b).map(x => x.d).filter(x => x.n === b.n)];
+  const bulunan = new Map();
+  for (const bd of binis) for (const [pi, i] of bd.d) {
+    const q = V.desenler[pi], ad = HAT[q.h].n;
+    if (ad === HAT[p.h].n || bulunan.has(ad) || HAT[q.h].t !== HAT[p.h].t) continue;
+    for (let j = i + 1; j < q.s.length && j <= i + (a.j - a.i) + 4; j++) {
+      const d = DURAK.get(q.s[j]);
+      if (mesafe(d.lat, d.lon, e.lat, e.lon) <= 300 && q.o[j] - q.o[i] <= sure + 6) { bulunan.set(ad, q.h); break; }
+    }
+  }
+  return [...bulunan.values()];
+}
 function secenekDetay(s) {
   let h = "";
   s.ayaklar.forEach((a, n) => {
@@ -922,6 +944,7 @@ function secenekDetay(s) {
     if (a.y1 > 0 || n === 0) h += `<div class="adim"><span class="ik">🚶</span><div>${n === 0 ? "Yürüyün" : "Aktarma için yürüyün"}: <b>${ESC(b.n)}</b> ${TUR_AD[b.t].toLowerCase()} durağına · ${a.y1} dk</div></div>`;
     h += `<div class="adim"><span class="ik">${TUR_IK[hat.t]}</span><div>${rozet(p.h)} <b>${ESC(p.hs)}</b> yönüne binin · ${a.j - a.i} durak, ~${Math.round(p.o[a.j] - p.o[a.i])} dk
       <div class="alt">Tarifeye göre bekleme ~${Math.round(a.w)} dk</div>
+      ${(() => { const d = ayniYoneHatlar(a); return d.length ? `<div class="alt" style="margin-top:3px">Aynı yöne bu duraktan şunlar da gider: ${d.slice(0, 12).map(k => rozet(k)).join("")}</div>` : ""; })()}
       ${hat.t === "b" && n === 0 ? `<div id="ayakCanli" class="alt"><span class="nokta"></span>canlı veri alınıyor…</div>` : ""}</div></div>`;
     h += `<div class="adim"><span class="ik">⬇️</span><div><b>${ESC(e.n)}</b> durağında inin</div></div>`;
   });
