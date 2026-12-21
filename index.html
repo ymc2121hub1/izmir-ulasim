@@ -712,7 +712,7 @@ const ARAMA = [];
     if (!gorulen.has(a)) gorulen.set(a, []);
     const gruplar = gorulen.get(a);
     let g = gruplar.find(g => mesafe(g.duraklar[0].lat, g.duraklar[0].lon, d.lat, d.lon) < 1500);
-    if (!g) { g = {ad: d.n, t: d.t, a: kucuk(d.n), duraklar: []}; gruplar.push(g); ARAMA.push(g); }
+    if (!g) { g = {ad: d.n, t: d.t, a: kucuk(d.n), b: kucuk(d.n).replace(/[\s.\-]/g, ""), duraklar: []}; gruplar.push(g); ARAMA.push(g); }
     g.duraklar.push(d);
   } }
 function otoTamamla(input, kutu, secince, tur) {
@@ -725,7 +725,8 @@ function otoTamamla(input, kutu, secince, tur) {
     if (q.length < 2) { kutu.style.display = "none"; return; }
     const ref = gps || konum;
     const uzak = x => ref ? mesafe(ref.lat, ref.lon, x.duraklar[0].lat, x.duraklar[0].lon) : 0;
-    const sonuc = ARAMA.filter(x => x.a.includes(q))
+    const qb = q.replace(/[\s.\-]/g, "");   // boşluk/nokta farkını yok say ("kucukpark" = "Küçük Park")
+    const sonuc = ARAMA.filter(x => x.a.includes(q) || (qb.length >= 3 && x.b.includes(qb)))
       .sort((a, b) => (b.a.startsWith(q) - a.a.startsWith(q)) || ((b.t !== "b") - (a.t !== "b")) || uzak(a) - uzak(b)).slice(0, 12);
     const adresSatiri = `<div data-adres="1" class="eylem">🔎 “${ESC(input.value.trim())}” adresini / yerini ara<small>sokak, mahalle, yer</small></div>`;
     kutu.innerHTML = (sonuc.length ? "" : adresSatiri) + sonuc.map(x => `<div data-i="${ARAMA.indexOf(x)}"><span>${TUR_IK[x.t]}</span>${ESC(x.ad)}<small>${TUR_AD[x.t]}${ref ? " · " + metreYaz(mesafe(ref.lat, ref.lon, x.duraklar[0].lat, x.duraklar[0].lon)) : ""}</small></div>`).join("")
