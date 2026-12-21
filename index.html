@@ -482,7 +482,16 @@ function adresKisaAd(r) {
   const yer = [a.suburb || a.neighbourhood || a.quarter, a.town || a.city_district || a.county].filter(x => x && x !== ana);
   return {ana, alt: [...new Set(yer)].join(", ")};
 }
+// "637/50" → "637/50. Sokak", "sok/cad/mah/bulv" kısaltmalarını aç (adres servisi tam adla daha iyi buluyor)
+function adresDuzelt(q) {
+  let s = " " + q.trim() + " ";
+  s = s.replace(/\s(sk|sok|sokak)\.?(?=\s)/gi, " Sokak").replace(/\s(cd|cad|cadde|caddesi)\.?(?=\s)/gi, " Caddesi")
+       .replace(/\s(mh|mah|mahalle)\.?(?=\s)/gi, " Mahallesi").replace(/\s(blv|bulv|bulvar)\.?(?=\s)/gi, " Bulvarı");
+  if (/\d+\/\d+/.test(s) && !/sokak/i.test(s)) s = s.replace(/(\d+\/\d+)\.?/, "$1. Sokak");
+  return s.trim().replace(/\s+/g, " ");
+}
 async function adresBul(q) {
+  q = adresDuzelt(q);
   const kutu = document.getElementById("adresSonuc");
   kutu.innerHTML = '<div style="cursor:default;color:#9ca3af">Aranıyor…</div>'; adresKatmani.clearLayers();
   const url = "https://nominatim.openstreetmap.org/search?format=jsonv2&addressdetails=1&limit=8&accept-language=tr&countrycodes=tr"
@@ -693,7 +702,11 @@ const ARAMA = [];
     if (!g) { g = {ad: d.n, t: d.t, a: kucuk(d.n), duraklar: []}; gruplar.push(g); ARAMA.push(g); }
     g.duraklar.push(d);
   } }
-function otoTamamla(input, kutu, secince) {
+function otoTamamla(input, kutu, secince, tur) {
+  input.addEventListener("keydown", e => {   // Enter: adres / sokak / yer araması
+    if (e.key !== "Enter") return; e.preventDefault();
+    const q = input.value.trim(); if (q.length >= 2) { kutu.style.display = "none"; input.blur(); adresiAra(tur, q); }
+  });
   input.addEventListener("input", () => {
     const q = kucuk(input.value.trim());
     if (q.length < 2) { kutu.style.display = "none"; return; }
@@ -701,11 +714,13 @@ function otoTamamla(input, kutu, secince) {
     const uzak = x => ref ? mesafe(ref.lat, ref.lon, x.duraklar[0].lat, x.duraklar[0].lon) : 0;
     const sonuc = ARAMA.filter(x => x.a.includes(q))
       .sort((a, b) => (b.a.startsWith(q) - a.a.startsWith(q)) || ((b.t !== "b") - (a.t !== "b")) || uzak(a) - uzak(b)).slice(0, 12);
-    kutu.innerHTML = sonuc.length ? sonuc.map(x => `<div data-i="${ARAMA.indexOf(x)}"><span>${TUR_IK[x.t]}</span>${ESC(x.ad)}<small>${TUR_AD[x.t]}${ref ? " · " + metreYaz(mesafe(ref.lat, ref.lon, x.duraklar[0].lat, x.duraklar[0].lon)) : ""}</small></div>`).join("")
-      : '<div style="cursor:default;color:#6b7280">Sonuç yok</div>';
+    const adresSatiri = `<div data-adres="1" class="eylem">🔎 “${ESC(input.value.trim())}” adresini / yerini ara<small>sokak, mahalle, yer</small></div>`;
+    kutu.innerHTML = (sonuc.length ? "" : adresSatiri) + sonuc.map(x => `<div data-i="${ARAMA.indexOf(x)}"><span>${TUR_IK[x.t]}</span>${ESC(x.ad)}<small>${TUR_AD[x.t]}${ref ? " · " + metreYaz(mesafe(ref.lat, ref.lon, x.duraklar[0].lat, x.duraklar[0].lon)) : ""}</small></div>`).join("")
+      + (sonuc.length ? adresSatiri : '<div style="cursor:default;color:#6b7280">Bu adla durak yok</div>');
     kutu.style.display = "block";
   });
   kutu.addEventListener("click", e => {
+    if (e.target.closest("[data-adres]")) { const q = input.value.trim(); kutu.style.display = "none"; input.blur(); adresiAra(tur, q); return; }
     const el = e.target.closest("[data-i]"); if (!el) return;
     const x = ARAMA[+el.dataset.i]; kutu.style.display = "none"; input.value = x.ad; input.blur();
     // aynı adlı durak grubunda referansa en yakın olanı seç
@@ -716,8 +731,10 @@ function otoTamamla(input, kutu, secince) {
 }
 const ara = document.getElementById("ara"), oneriler = document.getElementById("oneriler");
 const nereden = document.getElementById("nereden");
-otoTamamla(ara, oneriler, (d, ad) => hedefAyarla(d.lat, d.lon, ad));
-otoTamamla(nereden, document.getElementById("oneriler1"), (d, ad) => baslangicAyarla(d.lat, d.lon, ad, true, false));
+otoTamamla(ara, oneriler, (d, ad) => hedefAyarla(d.lat, d.lon, ad), "hedef");
+otoTamamla(nereden, document.getElementById("oneriler1"), (d, ad) => baslangicAyarla(d.lat, d.lon, ad, true, false), "baslangic");
+// Üstteki kutudan adres araması: haritadan seçim ekranını açar ve aramayı yapar
+function adresiAra(tur, q) { secimBasla(tur); document.getElementById("adresAra").value = q; adresBul(q); }
 nereden.addEventListener("input", () => { if (!nereden.value.trim() && manuel) konumaDon(); });  // kutu silinirse otomatik konuma dön
 document.getElementById("temizle").onclick = () => { ara.value = ""; oneriler.style.display = "none"; hedefTemizle(); };
 document.addEventListener("click", e => { if (!e.target.closest(".arama")) document.querySelectorAll(".oneri-kutu").forEach(k => k.style.display = "none"); });
