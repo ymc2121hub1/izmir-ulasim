@@ -406,6 +406,7 @@ harita.on("moveend zoomend", duraklariCiz);
 let konum = null, gps = null, manuel = false, konumKaynak = "", gpsIsareti = null, baslangicIsareti = null;
 const KONAK = [38.4192, 27.1287];
 function baslangicAyarla(lat, lon, ad, elle, ortala = true) {
+  if (elle) baslangicSurumu++;
   konum = {lat, lon}; manuel = elle; konumKaynak = ad;
   const kutu = document.getElementById("nereden");
   if (elle) {
@@ -431,8 +432,15 @@ function gpsIste(sonra) {
   }, () => sonra(null), {enableHighAccuracy: true, timeout: 10000, maximumAge: 30000});
 }
 // Başlangıcı tekrar otomatik konuma döndür
+// Başlangıç her değiştiğinde sürüm artar. GPS cevabı geç gelirse ve bu arada başlangıç elle / favoriyle
+// değiştirildiyse, geç gelen cevap o seçimi ezmez (sadece haritadaki mavi/yeşil nokta güncellenir).
+let baslangicSurumu = 0;
 function konumaDon() {
-  gpsIste(g => g ? baslangicAyarla(g.lat, g.lon, "GPS", false) : baslangicAyarla(...KONAK, "varsayılan (Konak)", false));
+  const surum = ++baslangicSurumu;
+  gpsIste(g => {
+    if (surum !== baslangicSurumu) return;
+    g ? baslangicAyarla(g.lat, g.lon, "GPS", false) : baslangicAyarla(...KONAK, "varsayılan (Konak)", false);
+  });
 }
 // "Konum seç" menüsü
 document.getElementById("konumSec").onclick = e => {
