@@ -21,10 +21,11 @@
   *{box-sizing:border-box}
   html,body{margin:0;height:100%;font-family:system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;color:var(--metin);background:var(--zemin)}
   body{display:flex;flex-direction:column;overflow:hidden}
-  #ust{position:relative;z-index:1001;background:var(--mavi);padding:10px 12px calc(10px);padding-top:max(10px,env(safe-area-inset-top));color:#fff}
+  #ust{position:relative;z-index:1002;background:var(--mavi);padding:10px 12px calc(10px);padding-top:max(10px,env(safe-area-inset-top));color:#fff}
   #ust h1{margin:0 0 8px;font-size:17px;font-weight:650;letter-spacing:.2px;display:flex;align-items:center;gap:8px}
   #ust h1 small{font-weight:400;opacity:.8;font-size:12px}
-  #uyari{background:#fff4ce;color:#5c4400;font-size:13px;padding:7px 12px;border-bottom:1px solid #f0d77a;display:flex;gap:8px;align-items:center;z-index:1001}
+  #uyari{background:#fff4ce;color:#5c4400;font-size:13px;padding:7px 12px;border-bottom:1px solid #f0d77a;display:flex;gap:8px;align-items:center;z-index:1000}
+  #uyari[hidden]{display:none}
   #uyari button{margin-left:auto;border:0;background:none;font-size:16px;cursor:pointer;color:#5c4400}
   #yukleBtn{margin-left:auto;border:0;border-radius:8px;background:#fff;color:var(--mavi);font-weight:700;font-size:13px;padding:5px 10px;cursor:pointer}
   #aramalar{display:flex;gap:8px}
@@ -41,7 +42,7 @@
   .oneri-kutu .eylem{font-weight:600;color:var(--mavi)}
   .oneri-kutu .ipucu{cursor:default;color:var(--soluk);font-size:12.5px}
   .secim-modu #harita{cursor:crosshair}
-  #secimBandi{display:none;position:fixed;left:50%;transform:translateX(-50%);z-index:1002;top:120px;width:min(94vw,460px);background:#111827;color:#fff;border-radius:14px;padding:9px 10px;font-size:13px;box-shadow:0 4px 18px rgba(0,0,0,.35)}
+  #secimBandi{display:none;position:fixed;left:50%;transform:translateX(-50%);z-index:1003;top:120px;width:min(94vw,460px);background:#111827;color:#fff;border-radius:14px;padding:9px 10px;font-size:13px;box-shadow:0 4px 18px rgba(0,0,0,.35)}
   #secimBandi .sb-ust{display:flex;align-items:center;gap:8px}
   #secimBandi .sb-ust span{flex:1}
   #secimBandi button{border:0;background:#374151;color:#fff;border-radius:10px;padding:5px 10px;cursor:pointer;font-size:13px}
