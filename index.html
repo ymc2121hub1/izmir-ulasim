@@ -373,31 +373,48 @@ L.control.zoom({position: "topright"}).addTo(harita);
 L.tileLayer("https://server.arcgisonline.com/ArcGIS/rest/services/World_Street_Map/MapServer/tile/{z}/{y}/{x}", {
   maxZoom: 19, maxNativeZoom: 19, attribution: "Harita © Esri | Veri: İzmir BB Açık Veri"
 }).addTo(harita);
-const cizici = L.canvas({padding: .3});
+const cizici = L.canvas({padding: .3, tolerance: 8});   // noktalar küçük olsa da parmakla dokunması kolay kalsın
 harita.options.renderer = cizici;   // çizgiler ve duraklar aynı tuvalde: çizgi durakların üstünü ve dokunmasını kapatmasın
 const durakKatmani = L.layerGroup().addTo(harita);
 const rotaKatmani = L.layerGroup().addTo(harita);
 const otobusKatmani = L.layerGroup().addTo(harita);
 const isaretler = new Map();
 
+// Nokta boyu yakınlaştırmaya göre: uzaklaşınca küçülür, yaklaşınca büyür
+const olcek = (z, z0, r0, z1, r1) => r0 + (r1 - r0) * Math.min(1, Math.max(0, (z - z0) / (z1 - z0)));
+function durakBoyu(tur) {
+  const z = harita.getZoom(), r = tur === "b" ? olcek(z, 15, 3.4, 18, 7) : olcek(z, 11, 2, 17, 7.5);
+  return hedef ? r * .9 : r;                       // rota açıkken biraz daha küçük: rota öne çıksın
+}
+const rotaNoktaBoyu = uc => uc ? olcek(harita.getZoom(), 11, 3.5, 17, 8) : olcek(harita.getZoom(), 11, 1, 17, 4.5);
+const kenar = r => r < 3 ? .8 : r < 5 ? 1.3 : 2;     // beyaz kenar kalınlığı
 function durakIsareti(d) {
-  const rayli = d.t !== "b";
+  const r = durakBoyu(d.t);
   const m = L.circleMarker([d.lat, d.lon], {
-    renderer: cizici, radius: rayli ? 8 : 6, weight: 2, color: "#fff",
+    renderer: cizici, radius: r, weight: kenar(r), color: "#fff",
     fillColor: RENK[d.t], fillOpacity: 1
   });
-  m.on("click", () => durakAc(d.k, true));
+  m.on("click", () => { if (!secimModu) durakAc(d.k, true); });
   return m;
 }
+let cizilenBoy = "";
 function duraklariCiz() {
   const z = harita.getZoom(), b = harita.getBounds().pad(.2), gorunen = new Set();
-  // Rota açıkken diğer duraklar gizlenir, haritada sadece rota kalır (haritadan yer seçerken yine görünürler)
-  if (!hedef || secimModu) for (const d of DURAK.values()) {
+  for (const d of DURAK.values()) {
     const goster = d.t !== "b" ? z >= 11 : z >= 15;
     if (goster && b.contains([d.lat, d.lon])) gorunen.add(d.k);
   }
   for (const [k, m] of isaretler) if (!gorunen.has(k)) { durakKatmani.removeLayer(m); isaretler.delete(k); }
-  for (const k of gorunen) if (!isaretler.has(k)) { const m = durakIsareti(DURAK.get(k)); isaretler.set(k, m); durakKatmani.addLayer(m); }
+  const boy = z + "|" + !!hedef;
+  if (boy !== cizilenBoy) {
+    cizilenBoy = boy;
+    for (const [k, m] of isaretler) { const r = durakBoyu(DURAK.get(k).t); m.setStyle({radius: r, weight: kenar(r)}); }
+    rotaKatmani.eachLayer(m => { if (m.rotaUc !== undefined) { const r = rotaNoktaBoyu(m.rotaUc); m.setStyle({radius: r, weight: kenar(r)}); } });
+  }
+  for (const k of gorunen) if (!isaretler.has(k)) {
+    const m = durakIsareti(DURAK.get(k)); isaretler.set(k, m); durakKatmani.addLayer(m);
+    if (hedef) m.bringToBack();                    // rota çizgisi hep üstte
+  }
 }
 harita.on("moveend zoomend", duraklariCiz);
 
@@ -1015,11 +1032,15 @@ function secenekSec(n) {
     const p = V.desenler[a.pi], noktalar = p.s.slice(a.i, a.j + 1).map(k => [DURAK.get(k).lat, DURAK.get(k).lon]);
     L.polyline([onceki, noktalar[0]], {color: "#555", weight: 4, dashArray: "2 8", lineCap: "round"}).addTo(rotaKatmani);
     const renk = ROTA_OTOBUS_RENK;   // seçili rotanın tamamı kırmızı (araç türü paneldeki rozetlerde)
-    L.polyline(noktalar, {color: "#fff", weight: 11, opacity: .95}).addTo(rotaKatmani);      // beyaz kenar
-    L.polyline(noktalar, {color: renk, weight: 7, opacity: 1}).addTo(rotaKatmani);
+    L.polyline(noktalar, {color: "#fff", weight: 11, opacity: .95, interactive: false}).addTo(rotaKatmani);      // beyaz kenar
+    L.polyline(noktalar, {color: renk, weight: 7, opacity: 1, interactive: false}).addTo(rotaKatmani);
     // rotanın durakları: biniş/iniş büyük; dokununca durak bilgisi açılır
-    noktalar.forEach((x, i) => durakCiz.push(L.circleMarker(x, {renderer: cizici, radius: i === 0 || i === noktalar.length - 1 ? 7 : 3, color: "#fff", weight: 2, fillColor: "#111", fillOpacity: 1})
-      .on("click", e => { if (secimModu) return; L.DomEvent.stopPropagation(e); durakAc(p.s[a.i + i], true); })));
+    noktalar.forEach((x, i) => {
+      const uc = i === 0 || i === noktalar.length - 1, r = rotaNoktaBoyu(uc);
+      const m = L.circleMarker(x, {renderer: cizici, radius: r, weight: kenar(r), color: "#fff", fillColor: "#111", fillOpacity: 1});
+      m.rotaUc = uc; m.on("click", e => { if (secimModu) return; L.DomEvent.stopPropagation(e); durakAc(p.s[a.i + i], true); });
+      durakCiz.push(m);
+    });
     onceki = noktalar[noktalar.length - 1];
   });
   L.polyline([onceki, [hedef.lat, hedef.lon]], {color: "#555", weight: 4, dashArray: "2 8", lineCap: "round"}).addTo(rotaKatmani);
