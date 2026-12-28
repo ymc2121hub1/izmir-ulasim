@@ -374,6 +374,7 @@ L.tileLayer("https://server.arcgisonline.com/ArcGIS/rest/services/World_Street_M
   maxZoom: 19, maxNativeZoom: 19, attribution: "Harita © Esri | Veri: İzmir BB Açık Veri"
 }).addTo(harita);
 const cizici = L.canvas({padding: .3});
+harita.options.renderer = cizici;   // çizgiler ve duraklar aynı tuvalde: çizgi durakların üstünü ve dokunmasını kapatmasın
 const durakKatmani = L.layerGroup().addTo(harita);
 const rotaKatmani = L.layerGroup().addTo(harita);
 const otobusKatmani = L.layerGroup().addTo(harita);
@@ -390,7 +391,8 @@ function durakIsareti(d) {
 }
 function duraklariCiz() {
   const z = harita.getZoom(), b = harita.getBounds().pad(.2), gorunen = new Set();
-  for (const d of DURAK.values()) {
+  // Rota açıkken diğer duraklar gizlenir, haritada sadece rota kalır (haritadan yer seçerken yine görünürler)
+  if (!hedef || secimModu) for (const d of DURAK.values()) {
     const goster = d.t !== "b" ? z >= 11 : z >= 15;
     if (goster && b.contains([d.lat, d.lon])) gorunen.add(d.k);
   }
@@ -468,11 +470,11 @@ function secimBasla(tur) {
   document.getElementById("secimYazi").textContent = tur === "hedef" ? "🏁 Gideceğiniz yere dokunun ya da adres arayın" : "🟢 Yola çıkacağınız yere dokunun ya da adres arayın";
   document.getElementById("secimBandi").style.top = (document.getElementById("ust").offsetHeight + 10) + "px";
   document.querySelectorAll(".oneri-kutu").forEach(k => k.style.display = "none");
-  harita.closePopup(); document.body.classList.add("secim-modu"); haritaBoyut();
+  harita.closePopup(); document.body.classList.add("secim-modu"); haritaBoyut(); duraklariCiz();
 }
 function secimBitir() {
   secimModu = null; document.body.classList.remove("secim-modu"); adresKatmani.clearLayers();
-  document.getElementById("adresSonuc").innerHTML = ""; document.getElementById("adresAra").value = ""; haritaBoyut();
+  document.getElementById("adresSonuc").innerHTML = ""; document.getElementById("adresAra").value = ""; haritaBoyut(); duraklariCiz();
 }
 // Seçim modunda bir nokta seçildi (haritaya dokunma ya da adres sonucu)
 function secimUygula(lat, lon, ad) {
@@ -770,14 +772,14 @@ function baslangicDurak(key) { const d = DURAK.get(key); buradanBasla(d.lat, d.l
 function hedefDurak(key) { const d = DURAK.get(key); harita.closePopup(); ara.value = d.n; hedefAyarla(d.lat, d.lon, d.n); }
 function hedefNokta(lat, lon, ad) { harita.closePopup(); ad = ad || "Haritada seçilen nokta"; ara.value = ad; hedefAyarla(lat, lon, ad); }
 function hedefAyarla(lat, lon, ad) {
-  hedef = {lat, lon, ad};
+  hedef = {lat, lon, ad}; duraklariCiz();
   if (!hedefIsareti) hedefIsareti = L.marker([lat, lon], {icon: L.divIcon({className: "hedef-ik", html: "🏁", iconSize: [28, 28], iconAnchor: [6, 26]})}).addTo(harita);
   else hedefIsareti.setLatLng([lat, lon]);
   rotaHesapla();
 }
 function hedefTemizle() {
   if (rotaKucuk) rotaKucukAyarla(false);
-  hedef = null; secenekler = []; rotaKatmani.clearLayers(); if (dolmusCizgi) { harita.removeLayer(dolmusCizgi); dolmusCizgi = null; } otobusKatmani.clearLayers(); clearInterval(canliZamanlayici);
+  hedef = null; secenekler = []; rotaKatmani.clearLayers(); if (dolmusCizgi) { harita.removeLayer(dolmusCizgi); dolmusCizgi = null; } otobusKatmani.clearLayers(); clearInterval(canliZamanlayici); duraklariCiz();
   if (hedefIsareti) { harita.removeLayer(hedefIsareti); hedefIsareti = null; }
   yakinlarPaneli();
 }
@@ -1008,17 +1010,20 @@ function secenekSec(n) {
   seciliSecenek = n; const s = secenekler[n];
   rotaPaneli(); rotaKatmani.clearLayers(); otobusKatmani.clearLayers(); clearInterval(canliZamanlayici);
   if (s.yurume) return;
-  let onceki = [konum.lat, konum.lon];
+  let onceki = [konum.lat, konum.lon]; const durakCiz = [];
   s.ayaklar.forEach(a => {
     const p = V.desenler[a.pi], noktalar = p.s.slice(a.i, a.j + 1).map(k => [DURAK.get(k).lat, DURAK.get(k).lon]);
     L.polyline([onceki, noktalar[0]], {color: "#555", weight: 4, dashArray: "2 8", lineCap: "round"}).addTo(rotaKatmani);
     const renk = ROTA_OTOBUS_RENK;   // seçili rotanın tamamı kırmızı (araç türü paneldeki rozetlerde)
     L.polyline(noktalar, {color: "#fff", weight: 11, opacity: .95}).addTo(rotaKatmani);      // beyaz kenar
     L.polyline(noktalar, {color: renk, weight: 7, opacity: 1}).addTo(rotaKatmani);
-    noktalar.forEach((x, i) => L.circleMarker(x, {renderer: cizici, radius: i === 0 || i === noktalar.length - 1 ? 7 : 3, color: "#fff", weight: 2, fillColor: "#111", fillOpacity: 1}).addTo(rotaKatmani));
+    // rotanın durakları: biniş/iniş büyük; dokununca durak bilgisi açılır
+    noktalar.forEach((x, i) => durakCiz.push(L.circleMarker(x, {renderer: cizici, radius: i === 0 || i === noktalar.length - 1 ? 7 : 3, color: "#fff", weight: 2, fillColor: "#111", fillOpacity: 1})
+      .on("click", e => { if (secimModu) return; L.DomEvent.stopPropagation(e); durakAc(p.s[a.i + i], true); })));
     onceki = noktalar[noktalar.length - 1];
   });
   L.polyline([onceki, [hedef.lat, hedef.lon]], {color: "#555", weight: 4, dashArray: "2 8", lineCap: "round"}).addTo(rotaKatmani);
+  durakCiz.forEach(m => m.addTo(rotaKatmani));   // en son: çizgilerin üstünde
   harita.fitBounds(L.featureGroup(rotaKatmani.getLayers()).getBounds(), {padding: [40, 40], maxZoom: 16});
   const ilk = s.ayaklar[0], p = V.desenler[ilk.pi], hat = HAT[p.h];
   if (hat.t === "b") { const yenile = () => canliAyak(hat.n, p.s[ilk.i], ilk.pi, ilk.i, n); yenile(); canliZamanlayici = setInterval(yenile, 30000); }
